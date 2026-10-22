@@ -9,9 +9,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Операции агентства поверх API первого сервиса (openapi/agency-service.yaml).
- */
 @ApplicationScoped
 public class AgencyService {
 
@@ -19,8 +16,8 @@ public class AgencyService {
 
     private FlatsGateway flats;
 
-    /** Для CDI-прокси. */
     protected AgencyService() {
+        // нужен CDI для создания прокси @ApplicationScoped-бина
     }
 
     @Inject
@@ -28,9 +25,6 @@ public class AgencyService {
         this.flats = flats;
     }
 
-    /**
-     * Самая дешёвая ({@code cheapest=true}) или самая дорогая квартира с балконом или без него.
-     */
     public Flat findWithBalcony(String cheapestParam, String withBalconyParam) {
         boolean cheapest = parseBoolean("cheapest", cheapestParam);
         boolean withBalcony = parseBoolean("with-balcony", withBalconyParam);
@@ -39,10 +33,7 @@ public class AgencyService {
                         "No flats " + (withBalcony ? "with" : "without") + " balcony found"));
     }
 
-    /**
-     * Самая дорогая из трёх квартир с заданными (разными) id.
-     * При равной цене возвращается квартира, id которой указан раньше.
-     */
+    /** При равной цене побеждает квартира, указанная раньше. */
     public Flat getMostExpensive(String id1Param, String id2Param, String id3Param) {
         List<Long> ids = List.of(parseId("id1", id1Param), parseId("id2", id2Param), parseId("id3", id3Param));
         for (int i = 0; i < ids.size(); i++) {

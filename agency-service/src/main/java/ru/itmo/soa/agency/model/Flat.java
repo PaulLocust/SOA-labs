@@ -3,10 +3,7 @@ package ru.itmo.soa.agency.model;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlType;
 
-/**
- * Схема {@code Flat} из flats-service.yaml. Агентство получает квартиры от первого сервиса и отдаёт их
- * клиенту без изменений, поэтому дата создания и перечисления хранятся как строки (значения не меняются).
- */
+/** Квартира из первого сервиса отдаётся клиенту как есть, поэтому дата и перечисления хранятся строками. */
 @XmlRootElement(name = "flat")
 @XmlType(propOrder = {"id", "name", "coordinates", "creationDate", "area", "price", "balcony",
         "numberOfRooms", "furnish", "view", "transport", "house"})
@@ -23,15 +20,6 @@ public class Flat {
     private String view;
     private String transport;
     private House house;
-
-    public Flat() {
-    }
-
-    /** Для тестов. */
-    public Flat(long id, long price) {
-        this.id = id;
-        this.price = price;
-    }
 
     public Long getId() {
         return id;

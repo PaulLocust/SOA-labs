@@ -9,29 +9,20 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 /**
- * Прозрачный прокси от SPA к веб-сервисам: запрос {@code /api/...} уходит в первый сервис,
- * {@code /agency/...} — во второй, с теми же методом, путём и query-строкой.
- * Код ответа, заголовки Content-Type/Location/Allow и XML-тело возвращаются браузеру без изменений,
- * поэтому SPA видит ровно то, что ответил сервис (в том числе ошибки 400/404/406/422).
+ * Прозрачный прокси SPA → сервисы: /api/** уходит в первый сервис, /agency/** — во второй с тем же методом,
+ * путём и query-строкой. Код, XML-тело и нужные заголовки возвращаются браузеру без изменений.
  */
 @RestController
 public class ServiceProxyController {
@@ -43,20 +34,17 @@ public class ServiceProxyController {
     private final ServicesProperties properties;
     private final HttpClient http;
 
-    public ServiceProxyController(ServicesProperties properties) throws IOException, GeneralSecurityException {
+    public ServiceProxyController(ServicesProperties properties, HttpClient http) {
         this.properties = properties;
-        this.http = HttpClient.newBuilder()
-                .sslContext(sslContext(properties.truststore(), properties.truststorePassword()))
-                .connectTimeout(Duration.ofSeconds(5))
-                .build();
+        this.http = http;
     }
 
-    @RequestMapping({"/api", "/api/**", "/agency", "/agency/**"})
+    @RequestMapping({"/api/**", "/agency/**"})
     public ResponseEntity<byte[]> proxy(HttpServletRequest request) throws InterruptedException {
         String path = request.getRequestURI();
-        boolean agency = path.equals("/agency") || path.startsWith("/agency/");
+        boolean agency = path.startsWith("/agency/");
         String serviceName = agency ? "Agency Service" : "Flat Collection Service";
-        String origin = (agency ? properties.agencyOrigin() : properties.flatsOrigin()).replaceAll("/+$", "");
+        String origin = agency ? properties.agencyOrigin() : properties.flatsOrigin();
         String query = request.getQueryString();
         URI target = URI.create(origin + path + (query == null ? "" : "?" + query));
 
@@ -82,7 +70,7 @@ public class ServiceProxyController {
         }
     }
 
-    /** Ошибка самого клиента (сервис недоступен) в том же формате, что и ошибки сервисов. */
+    /** Сервис недоступен: ошибка самого клиента в том же формате Error, что и у сервисов. */
     private static ResponseEntity<byte[]> error(int status, String error, String message, String path) {
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><error>"
                 + "<timestamp>" + Instant.now() + "</timestamp>"
@@ -96,23 +84,6 @@ public class ServiceProxyController {
     }
 
     private static String escape(String value) {
-        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
-    private static SSLContext sslContext(String truststore, String password)
-            throws IOException, GeneralSecurityException {
-        if (truststore == null || truststore.isBlank()) {
-            log.warn("services.truststore is not set: the default JVM trust store will be used");
-            return SSLContext.getDefault();
-        }
-        KeyStore store = KeyStore.getInstance("PKCS12");
-        try (InputStream in = Files.newInputStream(Path.of(truststore))) {
-            store.load(in, password == null ? new char[0] : password.toCharArray());
-        }
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        tmf.init(store);
-        SSLContext context = SSLContext.getInstance("TLS");
-        context.init(null, tmf.getTrustManagers(), null);
-        return context;
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

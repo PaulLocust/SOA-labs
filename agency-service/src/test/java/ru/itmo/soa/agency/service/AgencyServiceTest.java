@@ -1,8 +1,11 @@
 package ru.itmo.soa.agency.service;
 
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
 import org.junit.jupiter.api.Test;
 import ru.itmo.soa.agency.model.Flat;
 
+import java.io.StringReader;
 import java.util.Map;
 import java.util.Optional;
 
@@ -12,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class AgencyServiceTest {
 
     private static final Map<Long, Flat> FLATS = Map.of(
-            1L, new Flat(1, 100),
-            2L, new Flat(2, 300),
-            3L, new Flat(3, 300),
-            4L, new Flat(4, 50));
+            1L, flat(1, 100),
+            2L, flat(2, 300),
+            3L, flat(3, 300),
+            4L, flat(4, 50));
 
     private boolean lastBalcony;
     private boolean lastAscending;
@@ -67,6 +70,15 @@ class AgencyServiceTest {
         AgencyException e = assertThrows(AgencyException.class, () -> service.getMostExpensive("1", "2", "9"));
         assertEquals(404, e.getStatus());
         assertEquals("Flat with id 9 not found", e.getMessage());
+    }
+
+    private static Flat flat(long id, long price) {
+        String xml = "<flat><id>" + id + "</id><price>" + price + "</price></flat>";
+        try {
+            return (Flat) JAXBContext.newInstance(Flat.class).createUnmarshaller().unmarshal(new StringReader(xml));
+        } catch (JAXBException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void assertStatus(int status, Runnable action) {

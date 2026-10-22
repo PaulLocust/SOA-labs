@@ -9,21 +9,21 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 
-/**
- * Хранилище коллекции квартир в памяти. Наружу отдаются только копии объектов,
- * поэтому изменение возвращённой квартиры не меняет коллекцию.
- */
+/** Коллекция в памяти. Наружу отдаются только копии, поэтому изменения вне репозитория его не затрагивают. */
 @Repository
 public class FlatRepository {
 
     private final Map<Long, Flat> flats = new TreeMap<>();
     private long nextId = 1;
 
-    public synchronized long nextId() {
-        return nextId++;
+    public synchronized Flat insert(Flat flat) {
+        Flat stored = flat.copy();
+        stored.setId(nextId++);
+        flats.put(stored.getId(), stored);
+        return stored.copy();
     }
 
-    public synchronized void save(Flat flat) {
+    public synchronized void update(Flat flat) {
         flats.put(flat.getId(), flat.copy());
     }
 

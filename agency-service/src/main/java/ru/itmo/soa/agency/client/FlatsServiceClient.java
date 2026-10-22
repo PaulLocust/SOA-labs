@@ -1,6 +1,7 @@
 package ru.itmo.soa.agency.client;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.client.Client;
@@ -28,72 +29,65 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Клиент REST API первого сервиса по HTTPS (JAX-RS Client API).
- * <p>
- * Настройки (системные свойства WildFly или переменные окружения):
- * <ul>
- *     <li>{@code flats.service.url} / {@code FLATS_SERVICE_URL} — базовый URL, например {@code https://localhost:8443/api};</li>
- *     <li>{@code flats.service.truststore} / {@code FLATS_SERVICE_TRUSTSTORE} — PKCS12-хранилище с самоподписанным
- *     сертификатом первого сервиса;</li>
- *     <li>{@code flats.service.truststore.password} / {@code FLATS_SERVICE_TRUSTSTORE_PASSWORD} — пароль хранилища.</li>
- * </ul>
+ * Вызовы первого сервиса по HTTPS. Настройки — системные свойства WildFly:
+ * {@code flats.service.url}, {@code flats.service.truststore}, {@code flats.service.truststore.password}.
  */
 @ApplicationScoped
 public class FlatsServiceClient implements FlatsGateway {
 
     private static final Logger log = Logger.getLogger(FlatsServiceClient.class.getName());
 
-    private static final String DEFAULT_URL = "https://localhost:8443/api";
-    private static final int CONNECT_TIMEOUT_SECONDS = 5;
-    private static final int READ_TIMEOUT_SECONDS = 15;
-
-    private String baseUrl;
-    private SSLContext sslContext;
+    private Client client;
+    private WebTarget flats;
 
     @PostConstruct
     void init() {
-        baseUrl = setting("flats.service.url", "FLATS_SERVICE_URL", DEFAULT_URL).replaceAll("/+$", "");
-        sslContext = createSslContext(
-                setting("flats.service.truststore", "FLATS_SERVICE_TRUSTSTORE", null),
-                setting("flats.service.truststore.password", "FLATS_SERVICE_TRUSTSTORE_PASSWORD", ""));
-        log.info("Flats service base URL: " + baseUrl);
+        String url = System.getProperty("flats.service.url");
+        if (url == null || url.isBlank()) {
+            throw new IllegalStateException("System property flats.service.url is not set");
+        }
+        // RESTEasy по умолчанию создаёт пул соединений, поэтому один Client безопасно делить между запросами
+        client = ClientBuilder.newBuilder()
+                .sslContext(sslContext(System.getProperty("flats.service.truststore"),
+                        System.getProperty("flats.service.truststore.password", "")))
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build();
+        flats = client.target(url).path("flats");
+        log.info("Flats service: " + url);
+    }
+
+    @PreDestroy
+    void close() {
+        client.close();
     }
 
     @Override
     public Optional<Flat> findFirstByBalconyOrderedByPrice(boolean balcony, boolean ascending) {
-        return call(target -> target.path("flats")
-                        .queryParam("balcony", balcony)
-                        .queryParam("sort", "price," + (ascending ? "asc" : "desc"))
-                        .queryParam("pageNumber", 0)
-                        .queryParam("pageSize", 1),
-                response -> {
-                    expectStatus(response, Response.Status.OK);
-                    FlatPage page = response.readEntity(FlatPage.class);
-                    return page.getItems().stream().findFirst();
-                });
+        WebTarget target = flats
+                .queryParam("balcony", balcony)
+                .queryParam("sort", "price," + (ascending ? "asc" : "desc"))
+                .queryParam("pageNumber", 0)
+                .queryParam("pageSize", 1);
+        return call(target, response -> {
+            expectOk(response);
+            return response.readEntity(FlatPage.class).getItems().stream().findFirst();
+        });
     }
 
     @Override
     public Optional<Flat> findById(long id) {
-        return call(target -> target.path("flats").path(Long.toString(id)),
-                response -> {
-                    if (response.getStatus() == Response.Status.NOT_FOUND.getStatusCode()) {
-                        return Optional.empty();
-                    }
-                    expectStatus(response, Response.Status.OK);
-                    return Optional.of(response.readEntity(Flat.class));
-                });
+        return call(flats.path(Long.toString(id)), response -> {
+            if (response.getStatus() == Response.Status.NOT_FOUND.getStatusCode()) {
+                return Optional.empty();
+            }
+            expectOk(response);
+            return Optional.of(response.readEntity(Flat.class));
+        });
     }
 
-    private <T> T call(Function<WebTarget, WebTarget> request, Function<Response, T> handler) {
-        Client client = ClientBuilder.newBuilder()
-                .sslContext(sslContext)
-                .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .build();
-        try (Response response = request.apply(client.target(baseUrl))
-                .request(MediaType.APPLICATION_XML_TYPE)
-                .get()) {
+    private static <T> T call(WebTarget target, Function<Response, T> handler) {
+        try (Response response = target.request(MediaType.APPLICATION_XML_TYPE).get()) {
             return handler.apply(response);
         } catch (ProcessingException e) {
             if (hasCause(e, SocketTimeoutException.class)) {
@@ -101,14 +95,11 @@ public class FlatsServiceClient implements FlatsGateway {
             }
             log.log(Level.WARNING, "Flats service call failed", e);
             throw new AgencyException(503, "Flats service is unavailable", e);
-        } finally {
-            client.close();
         }
     }
 
-    /** Неожиданный ответ первого сервиса — ошибка на его стороне (502). */
-    private static void expectStatus(Response response, Response.Status expected) {
-        if (response.getStatus() == expected.getStatusCode()) {
+    private static void expectOk(Response response) {
+        if (response.getStatus() == Response.Status.OK.getStatusCode()) {
             return;
         }
         String details = "";
@@ -118,7 +109,7 @@ public class FlatsServiceClient implements FlatsGateway {
                 details = ": " + error.getMessage();
             }
         } catch (RuntimeException ignored) {
-            // тело ответа не в формате Error
+            // тело не в формате Error - сообщаем только код
         }
         throw new AgencyException(502, "Flats service responded with status " + response.getStatus() + details);
     }
@@ -132,18 +123,9 @@ public class FlatsServiceClient implements FlatsGateway {
         return false;
     }
 
-    private static String setting(String property, String env, String defaultValue) {
-        String value = System.getProperty(property);
-        if (value == null || value.isBlank()) {
-            value = System.getenv(env);
-        }
-        return value == null || value.isBlank() ? defaultValue : value;
-    }
-
-    private static SSLContext createSslContext(String trustStorePath, String password) {
+    private static SSLContext sslContext(String trustStorePath, String password) {
         try {
             if (trustStorePath == null) {
-                log.warning("flats.service.truststore is not set: the default JVM trust store will be used");
                 return SSLContext.getDefault();
             }
             KeyStore trustStore = KeyStore.getInstance("PKCS12");
@@ -156,7 +138,7 @@ public class FlatsServiceClient implements FlatsGateway {
             context.init(null, tmf.getTrustManagers(), null);
             return context;
         } catch (Exception e) {
-            throw new IllegalStateException("Cannot initialize SSL context for flats service client", e);
+            throw new IllegalStateException("Cannot load trust store " + trustStorePath, e);
         }
     }
 }

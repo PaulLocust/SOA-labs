@@ -1,13 +1,22 @@
 package ru.itmo.soa.flats.model;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlType;
 
 @XmlRootElement(name = "coordinates")
 @XmlType(propOrder = {"x", "y"})
 public class Coordinates {
-    private Double x; //Максимальное значение поля: 607, Поле не может быть null
-    private Float y; //Значение поля должно быть больше -560, Поле не может быть null
+
+    @NotNull(message = "must be specified")
+    @DecimalMax(value = "607", message = "must not be greater than 607")
+    private Double x;
+
+    @NotNull(message = "must be specified")
+    @DecimalMin(value = "-560", inclusive = false, message = "must be greater than -560")
+    private Float y;
 
     public Coordinates() {
     }

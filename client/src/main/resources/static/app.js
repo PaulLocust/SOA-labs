@@ -1,16 +1,11 @@
 'use strict';
 
-/* =====================================================================
- * Справочники
- * ===================================================================== */
-
 const ENUMS = {
     furnish: {DESIGNER: 'Дизайнерская', NONE: 'Без отделки', BAD: 'Плохая', LITTLE: 'Минимальная'},
     view: {YARD: 'Во двор', BAD: 'Плохой', NORMAL: 'Обычный', GOOD: 'Хороший', TERRIBLE: 'Ужасный'},
     transport: {FEW: 'Мало', NONE: 'Нет', ENOUGH: 'Достаточно'},
 };
 
-/** Поля сортировки из спецификации (параметр sort). */
 const SORT_FIELDS = {
     'id': 'id',
     'name': 'Название',
@@ -31,10 +26,12 @@ const SORT_FIELDS = {
     'house.numberOfLifts': 'Дом: лифтов',
 };
 
-/** Человеко-читаемые названия параметров — для сообщений об ошибках. */
 const PARAM_LABELS = {
     id: 'id', id1: 'id1', id2: 'id2', id3: 'id3',
     name: 'Название', coordinatesX: 'Координата X', coordinatesY: 'Координата Y',
+    'coordinates.x': 'Координата X', 'coordinates.y': 'Координата Y',
+    'house.name': 'Название дома', 'house.year': 'Год постройки дома', 'house.numberOfFloors': 'Этажей в доме',
+    'house.numberOfFlatsOnFloor': 'Квартир на этаже', 'house.numberOfLifts': 'Лифтов в доме',
     area: 'Площадь', price: 'Цена', balcony: 'Балкон', numberOfRooms: 'Количество комнат',
     furnish: 'Отделка', view: 'Вид из окна', transport: 'Транспорт',
     houseName: 'Название дома', houseYear: 'Год постройки дома', houseNumberOfFloors: 'Этажей в доме',
@@ -71,14 +68,10 @@ const FLAT_FIELDS = ['name', 'coordinatesX', 'coordinatesY', 'area', 'price', 'b
 const HOUSE_FIELDS = ['houseName', 'houseYear', 'houseNumberOfFloors', 'houseNumberOfFlatsOnFloor',
     'houseNumberOfLifts'];
 
-/* =====================================================================
- * Утилиты DOM
- * ===================================================================== */
-
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-/** Создаёт элемент: el('td', {class: 'x'}, 'текст', childNode). Текст вставляется как текст (без HTML). */
+/** el('td', {class: 'x'}, 'текст', node): строки вставляются как текст, не HTML. */
 function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(attrs || {})) {
@@ -130,10 +123,6 @@ function plural(n, one, few, many) {
     return many;
 }
 
-/* =====================================================================
- * Работа с API (XML)
- * ===================================================================== */
-
 class ServiceError extends Error {
     constructor(status, error, message, path) {
         super(message);
@@ -153,10 +142,7 @@ function buildQuery(params) {
     return search.toString();
 }
 
-/**
- * Выполняет запрос к сервису (через клиентский прокси, пути совпадают с API сервисов).
- * Возвращает разобранный XML-документ; при коде ошибки бросает ServiceError с данными из схемы Error.
- */
+/** Запрос к сервису через прокси клиента; при ошибке бросает ServiceError с полями схемы Error. */
 async function api(method, path, params) {
     const query = buildQuery(params);
     const url = path + (query ? `?${query}` : '');
@@ -236,10 +222,6 @@ function parseFlatPage(doc) {
     };
 }
 
-/* =====================================================================
- * Сообщения об ошибках
- * ===================================================================== */
-
 function label(param) {
     return `«${PARAM_LABELS[param] || param}»`;
 }
@@ -247,12 +229,11 @@ function label(param) {
 const MESSAGE_TRANSLATIONS = [
     [/^Required parameter '(.+)' is missing$/, (m, p) => `Не указан обязательный параметр ${label(p)}`],
     [/^Parameter '(.+)' must be an integer$/, (m, p) => `${label(p)}: ожидается целое число`],
-    [/^Parameter '(.+)' must be a 32-bit integer$/, (m, p) => `${label(p)}: слишком большое число`],
     [/^Parameter '(.+)' must be a number$/, (m, p) => `${label(p)}: ожидается число`],
     [/^Parameter '(.+)' must be a boolean.*$/, (m, p) => `${label(p)}: ожидается true или false`],
     [/^Parameter '(.+)' must be one of: (.+)$/, (m, p, v) => `${label(p)}: допустимые значения — ${v}`],
     [/^Parameter '(.+)' must be a date-time.*$/, (m, p) => `${label(p)}: ожидается дата и время в формате ISO 8601`],
-    [/^Parameter '(.+)' must be specified only once$/, (m, p) => `Параметр ${label(p)} указан несколько раз`],
+    [/^Parameter '(.+)' has an invalid value$/, (m, p) => `${label(p)}: некорректное значение`],
     [/^Parameter '(.+)' must not be negative$/, (m, p) => `${label(p)} не может быть отрицательным`],
     [/^Parameter '(.+)' must be between (\S+) and (\S+)$/, (m, p, a, b) => `${label(p)} должен быть от ${a} до ${b}`],
     [/^Parameter '(.+)' must be greater than (\S+)$/, (m, p, v) => `${label(p)} должен быть больше ${v}`],
@@ -260,12 +241,11 @@ const MESSAGE_TRANSLATIONS = [
     [/^Field '(.+)' must be greater than (\S+)$/, (m, p, v) => `Поле ${label(p)} должно быть больше ${v}`],
     [/^Field '(.+)' must not be greater than (\S+)$/, (m, p, v) => `Поле ${label(p)} должно быть не больше ${v}`],
     [/^Field '(.+)' must not be empty$/, (m, p) => `Поле ${label(p)} не может быть пустым`],
+    [/^Field '(.+)' must be specified$/, (m, p) => `Поле ${label(p)} обязательно`],
     [/^(\w+) must not be greater than (\w+)$/, (m, a, b) => `Фильтр ${label(a)} не может быть больше ${label(b)}`],
     [/^Unknown sort field '(.*)'.*$/, (m, f) => `Неизвестное поле сортировки «${f}»`],
     [/^Parameter 'sort' must be in format.*$/, () => 'Неверный формат сортировки (ожидается «поле,asc» или «поле,desc»)'],
     [/^Flat with id (\d+) not found$/, (m, id) => `Квартира с id ${id} не найдена`],
-    [/^Flat with id (\d+) has no house.*$/, (m, id) =>
-        `У квартиры ${id} нет дома: чтобы добавить его, укажите название, год, число квартир на этаже и лифтов`],
     [/^Parameters houseName.* must be specified together$/, () =>
         'Название дома, год постройки, число квартир на этаже и лифтов указываются вместе'],
     [/^At least one field parameter must be specified$/, () => 'Нужно изменить хотя бы одно поле'],
@@ -326,7 +306,6 @@ function showLastRequest(method, url, status, statusText) {
     pill.className = `status-pill ${status >= 200 && status < 300 ? 'ok' : 'fail'}`;
 }
 
-/** Блокирует кнопку на время запроса и показывает ошибку, если она возникла. */
 async function withBusy(button, action) {
     if (button) button.disabled = true;
     try {
@@ -338,10 +317,6 @@ async function withBusy(button, action) {
         if (button) button.disabled = false;
     }
 }
-
-/* =====================================================================
- * Отображение квартиры
- * ===================================================================== */
 
 function houseSummary(house) {
     if (!house) return '—';
@@ -406,10 +381,6 @@ function closeDialog(selector) {
     const dialog = $(selector);
     if (dialog.open) dialog.close();
 }
-
-/* =====================================================================
- * Коллекция: фильтры, сортировка, страницы
- * ===================================================================== */
 
 const state = {
     pageNumber: 0,
@@ -556,10 +527,6 @@ async function deleteFlat(flat) {
     loadFlats();
 }
 
-/* =====================================================================
- * Форма создания / изменения квартиры
- * ===================================================================== */
-
 const formState = {mode: 'create', flat: null, original: {}};
 
 function flatToFormValues(flat) {
@@ -662,10 +629,6 @@ async function submitFlatForm(event) {
     loadFlats();
 }
 
-/* =====================================================================
- * Специальные операции и агентство
- * ===================================================================== */
-
 function showResult(selector, ...content) {
     const box = $(selector);
     box.hidden = false;
@@ -758,10 +721,6 @@ async function openById(event) {
     if (!result) return;
     showFlatDialog(parseFlat(result.doc.documentElement));
 }
-
-/* =====================================================================
- * Инициализация
- * ===================================================================== */
 
 function switchTab(name) {
     for (const tab of $$('.tab')) tab.classList.toggle('active', tab.dataset.tab === name);

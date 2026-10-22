@@ -3,9 +3,6 @@ package ru.itmo.soa.flats.dto;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlType;
 
-/**
- * Схема {@code Error} из спецификации.
- */
 @XmlRootElement(name = "error")
 @XmlType(propOrder = {"timestamp", "status", "error", "message", "path"})
 public class ApiError {

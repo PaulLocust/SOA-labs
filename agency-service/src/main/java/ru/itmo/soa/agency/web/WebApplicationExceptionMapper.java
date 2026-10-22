@@ -9,9 +9,7 @@ import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
-/**
- * Ошибки JAX-RS-рантайма: 406 (клиент не принимает XML), 404 (неизвестный URL), 405 и т.п.
- */
+/** Ошибки самого JAX-RS: 404 (неизвестный URL), 405, 406. */
 @Provider
 public class WebApplicationExceptionMapper implements ExceptionMapper<WebApplicationException> {
 

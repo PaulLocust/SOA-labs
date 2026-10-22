@@ -6,11 +6,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.soa.flats.dto.AverageNumberOfRoomsResult;
 import ru.itmo.soa.flats.dto.CountResult;
@@ -18,22 +20,16 @@ import ru.itmo.soa.flats.dto.DeletionResult;
 import ru.itmo.soa.flats.dto.FlatPage;
 import ru.itmo.soa.flats.model.Flat;
 import ru.itmo.soa.flats.model.Transport;
+import ru.itmo.soa.flats.service.FlatFilter;
 import ru.itmo.soa.flats.service.FlatService;
 import ru.itmo.soa.flats.service.FlatSort;
 
 import java.net.URI;
 import java.util.List;
 
-/**
- * REST API коллекции квартир (openapi/flats-service.yaml). Все параметры передаются в URL, ответы — XML.
- */
 @RestController
-@RequestMapping("/flats")
+@RequestMapping(value = "/flats", produces = MediaType.APPLICATION_XML_VALUE)
 public class FlatController {
-
-    private static final String XML = MediaType.APPLICATION_XML_VALUE;
-    private static final int DEFAULT_PAGE_NUMBER = 0;
-    private static final int DEFAULT_PAGE_SIZE = 10;
 
     private final FlatService service;
 
@@ -41,67 +37,57 @@ public class FlatController {
         this.service = service;
     }
 
-    @GetMapping(produces = XML)
-    public FlatPage getFlats(HttpServletRequest request) {
-        QueryParams params = params(request);
-        Integer pageNumber = params.intValue("pageNumber");
-        Integer pageSize = params.intValue("pageSize");
-        List<String> sort = params.all("sort");
-        return service.findPage(
-                FlatParams.filter(params),
-                FlatSort.parse(sort.isEmpty() ? List.of("id,asc") : sort),
-                pageNumber == null ? DEFAULT_PAGE_NUMBER : pageNumber,
-                pageSize == null ? DEFAULT_PAGE_SIZE : pageSize);
+    @GetMapping
+    public FlatPage getFlats(@ModelAttribute FlatFilter filter,
+                             @RequestParam(defaultValue = "0") int pageNumber,
+                             @RequestParam(defaultValue = "10") int pageSize,
+                             HttpServletRequest request) {
+        // sort читается напрямую: @RequestParam List<String> разбил бы одиночное "price,desc" по запятой
+        String[] sort = request.getParameterValues("sort");
+        List<String> order = sort == null ? List.of() : List.of(sort);
+        return service.findPage(filter, FlatSort.parse(order), pageNumber, pageSize);
     }
 
-    @PostMapping(produces = XML)
-    public ResponseEntity<Flat> createFlat(HttpServletRequest request) {
-        Flat flat = service.create(FlatParams.fullInput(params(request)));
-        URI location = URI.create(request.getContextPath() + "/flats/" + flat.getId());
-        return ResponseEntity.created(location).body(flat);
+    @PostMapping
+    public ResponseEntity<Flat> createFlat(@ModelAttribute FlatRequest flat, HttpServletRequest request) {
+        Flat created = service.create(flat.toFlat());
+        URI location = URI.create(request.getContextPath() + "/flats/" + created.getId());
+        return ResponseEntity.created(location).body(created);
     }
 
-    @GetMapping(value = "/{id}", produces = XML)
-    public Flat getFlatById(@PathVariable("id") String id) {
-        return service.findById(QueryParams.parsePathId("id", id));
+    @GetMapping("/{id}")
+    public Flat getFlatById(@PathVariable long id) {
+        return service.findById(id);
     }
 
-    @PutMapping(value = "/{id}", produces = XML)
-    public ResponseEntity<Flat> updateFlat(@PathVariable("id") String id, HttpServletRequest request) {
-        long flatId = QueryParams.parsePathId("id", id);
-        Flat flat = service.replace(flatId, FlatParams.fullInput(params(request)));
-        return ResponseEntity.status(HttpStatus.CREATED).body(flat);
+    @PutMapping("/{id}")
+    public ResponseEntity<Flat> updateFlat(@PathVariable long id, @ModelAttribute FlatRequest flat) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.replace(id, flat.toFlat()));
     }
 
-    @PatchMapping(value = "/{id}", produces = XML)
-    public Flat patchFlat(@PathVariable("id") String id, HttpServletRequest request) {
-        long flatId = QueryParams.parsePathId("id", id);
-        return service.patch(flatId, FlatParams.partialInput(params(request)));
+    @PatchMapping("/{id}")
+    public Flat patchFlat(@PathVariable long id, @ModelAttribute FlatRequest changes) {
+        return service.patch(id, changes::applyTo);
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteFlat(@PathVariable("id") String id) {
-        service.delete(QueryParams.parsePathId("id", id));
+    @DeleteMapping(value = "/{id}", produces = MediaType.ALL_VALUE)
+    public ResponseEntity<Void> deleteFlat(@PathVariable long id) {
+        service.delete(id);
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping(value = "/by-transport/{transport}", produces = XML)
-    public DeletionResult deleteFlatsByTransport(@PathVariable("transport") String transport) {
-        Transport value = QueryParams.parseEnum("transport", transport, Transport.class);
-        return new DeletionResult(service.deleteByTransport(value));
+    @DeleteMapping("/by-transport/{transport}")
+    public DeletionResult deleteFlatsByTransport(@PathVariable Transport transport) {
+        return new DeletionResult(service.deleteByTransport(transport));
     }
 
-    @GetMapping(value = "/average-number-of-rooms", produces = XML)
+    @GetMapping("/average-number-of-rooms")
     public AverageNumberOfRoomsResult getAverageNumberOfRooms() {
         return new AverageNumberOfRoomsResult(service.averageNumberOfRooms());
     }
 
-    @GetMapping(value = "/count-by-house-greater-than", produces = XML)
-    public CountResult countFlatsByHouseGreaterThan(HttpServletRequest request) {
-        return new CountResult(service.countByHouseGreaterThan(FlatParams.requiredHouse(params(request))));
-    }
-
-    private static QueryParams params(HttpServletRequest request) {
-        return new QueryParams(request.getParameterMap());
+    @GetMapping("/count-by-house-greater-than")
+    public CountResult countFlatsByHouseGreaterThan(@ModelAttribute HouseParams house) {
+        return new CountResult(service.countByHouseGreaterThan(house.toHouse()));
     }
 }

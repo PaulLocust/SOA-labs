@@ -15,7 +15,6 @@
     <name>Agency Service (JAX-RS, WildFly)</name>
 
     <dependencies>
-        <!-- JAX-RS, CDI и т.д. предоставляет WildFly -->
         <dependency>
             <groupId>jakarta.platform</groupId>
             <artifactId>jakarta.jakartaee-web-api</artifactId>
@@ -30,6 +29,12 @@
         </dependency>
 
         <dependency>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-runtime</artifactId>
+            <version>${jaxb-runtime.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
@@ -38,7 +43,6 @@
     </dependencies>
 
     <build>
-        <!-- agency.war -> WildFly разворачивает его по контекстному пути /agency -->
         <finalName>agency</finalName>
         <plugins>
             <plugin>

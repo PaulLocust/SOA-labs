@@ -30,7 +30,16 @@
             <artifactId>jaxb-runtime</artifactId>
             <version>${jaxb-runtime.version}</version>
         </dependency>
-        <!-- Servlet API предоставляет Jetty -->
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>${hibernate-validator.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.expressly</groupId>
+            <artifactId>expressly</artifactId>
+            <version>${expressly.version}</version>
+        </dependency>
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
@@ -59,7 +68,7 @@
     </dependencies>
 
     <build>
-        <!-- api.war -> Jetty разворачивает его по контекстному пути /api -->
+        <!-- имя WAR задаёт контекстный путь в Jetty: /api -->
         <finalName>api</finalName>
     </build>
 </project>

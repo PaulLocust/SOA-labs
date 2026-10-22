@@ -7,9 +7,6 @@ import jakarta.xml.bind.annotation.XmlType;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Схема {@code FlatPage} — ответ GET /flats первого сервиса.
- */
 @XmlRootElement(name = "flatPage")
 @XmlType(propOrder = {"pageNumber", "pageSize", "totalElements", "totalPages", "items"})
 public class FlatPage {

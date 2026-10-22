@@ -1,5 +1,11 @@
 package ru.itmo.soa.flats.model;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlType;
 
@@ -9,18 +15,44 @@ import java.util.Date;
 @XmlType(propOrder = {"id", "name", "coordinates", "creationDate", "area", "price", "balcony",
         "numberOfRooms", "furnish", "view", "transport", "house"})
 public class Flat {
-    private Long id; //Поле не может быть null, Значение поля должно быть больше 0, Значение этого поля должно быть уникальным, Значение этого поля должно генерироваться автоматически
-    private String name; //Поле не может быть null, Строка не может быть пустой
-    private Coordinates coordinates; //Поле не может быть null
-    private Date creationDate; //Поле не может быть null, Значение этого поля должно генерироваться автоматически
-    private long area; //Максимальное значение поля: 982, Значение поля должно быть больше 0
-    private long price; //Значение поля должно быть больше 0
+
+    private static final int MAX_AREA = 982;
+    private static final String AREA_RANGE = "must be between 1 and " + MAX_AREA;
+
+    @Positive(message = "must be greater than 0")
+    private Long id;
+
+    @NotBlank(message = "must not be empty")
+    private String name;
+
+    @NotNull(message = "must be specified")
+    @Valid
+    private Coordinates coordinates;
+
+    @NotNull(message = "must be specified")
+    private Date creationDate;
+
+    @Min(value = 1, message = AREA_RANGE)
+    @Max(value = MAX_AREA, message = AREA_RANGE)
+    private long area;
+
+    @Positive(message = "must be greater than 0")
+    private long price;
+
     private boolean balcony;
-    private long numberOfRooms; //Значение поля должно быть больше 0
-    private Furnish furnish; //Поле может быть null
-    private View view; //Поле может быть null
-    private Transport transport; //Поле не может быть null
-    private House house; //Поле может быть null
+
+    @Positive(message = "must be greater than 0")
+    private long numberOfRooms;
+
+    private Furnish furnish;
+
+    private View view;
+
+    @NotNull(message = "must be specified")
+    private Transport transport;
+
+    @Valid
+    private House house;
 
     public Flat copy() {
         Flat copy = new Flat();

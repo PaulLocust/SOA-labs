@@ -12,9 +12,8 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Сортировка списка квартир по параметрам {@code sort=поле,asc|desc} (может повторяться).
- * {@code null} считается меньше любого значения, перечисления сравниваются по имени константы.
- * Последним критерием всегда добавляется {@code id,asc}, чтобы порядок (и страницы) был стабильным.
+ * Сортировка по параметрам {@code sort=поле,asc|desc}. {@code null} меньше любого значения,
+ * перечисления сравниваются по имени. Последним критерием всегда идёт id, чтобы страницы были стабильны.
  */
 public final class FlatSort {
 
@@ -51,14 +50,11 @@ public final class FlatSort {
         register(field, f -> f.getHouse() == null ? null : key.apply(f.getHouse()));
     }
 
-    /**
-     * Строит компаратор по значениям параметра sort. Неизвестное поле или направление — 400.
-     */
     public static Comparator<Flat> parse(List<String> sortParams) {
         List<Comparator<Flat>> comparators = new ArrayList<>();
         for (String raw : sortParams) {
             String[] parts = raw.split(",", -1);
-            if (parts.length < 1 || parts.length > 2) {
+            if (parts.length > 2) {
                 throw invalidFormat(raw);
             }
             String field = parts[0].trim();

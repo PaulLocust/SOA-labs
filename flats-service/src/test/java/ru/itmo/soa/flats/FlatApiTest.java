@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import ru.itmo.soa.flats.config.WebConfig;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -80,21 +81,33 @@ class FlatApiTest {
         mvc.perform(post("/flats").queryParam("name", "A"))
                 .andExpect(status().isBadRequest())
                 .andExpect(xpath("/error/status").string("400"))
-                .andExpect(xpath("/error/message").string("Required parameter 'coordinatesX' is missing"));
+                .andExpect(xpath("/error/message").string(startsWith("Required parameter 'coordinatesX' is missing; ")));
         mvc.perform(withFlat(post("/flats"), "A", 50, 1, true, 1, "FEW").queryParam("houseName", "H"))
                 .andExpect(status().isBadRequest());
         mvc.perform(withFlat(post("/flats"), "A", 50, 1, true, 1, "WRONG"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(withFlat(post("/flats"), "A", 50, 1, true, 1, "FEW").queryParam("area", "x"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(xpath("/error/message").string("Parameter 'transport' must be one of: FEW, NONE, ENOUGH"));
+        mvc.perform(post("/flats").queryParam("area", "x"))
+                .andExpect(status().isBadRequest())
+                .andExpect(xpath("/error/message").string("Parameter 'area' must be an integer"));
         create("A", 983, 1, true, 1, "FEW")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(xpath("/error/error").string("Unprocessable Entity"))
                 .andExpect(xpath("/error/message").string("Field 'area' must be between 1 and 982"));
-        create(" ", 10, 0, true, 1, "FEW").andExpect(status().isUnprocessableContent());
-        mvc.perform(withFlat(post("/flats"), "A", 50, 1, true, 1, "FEW")
-                        .queryParam("coordinatesY", "-560"))
-                .andExpect(status().isBadRequest()); // параметр передан дважды
+        create(" ", 10, 0, true, 1, "FEW")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(xpath("/error/message")
+                        .string("Field 'name' must not be empty; Field 'price' must be greater than 0"));
+        mvc.perform(post("/flats").queryParam("name", "A").queryParam("coordinatesX", "607.5")
+                        .queryParam("coordinatesY", "-560").queryParam("area", "1").queryParam("price", "1")
+                        .queryParam("balcony", "false").queryParam("numberOfRooms", "1")
+                        .queryParam("transport", "NONE"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(xpath("/error/message").string("Field 'coordinates.x' must not be greater than 607; "
+                        + "Field 'coordinates.y' must be greater than -560"));
+        mvc.perform(post("/flats").queryParam("balcony", "maybe"))
+                .andExpect(status().isBadRequest())
+                .andExpect(xpath("/error/message").string("Parameter 'balcony' must be a boolean (true or false)"));
     }
 
     @Test
@@ -107,7 +120,9 @@ class FlatApiTest {
 
     @Test
     void getByIdErrors() throws Exception {
-        mvc.perform(get("/flats/abc")).andExpect(status().isBadRequest());
+        mvc.perform(get("/flats/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(xpath("/error/message").string("Parameter 'id' must be an integer"));
         mvc.perform(get("/flats/0")).andExpect(status().isUnprocessableContent());
         mvc.perform(get("/flats/42"))
                 .andExpect(status().isNotFound())
@@ -203,7 +218,8 @@ class FlatApiTest {
         mvc.perform(get("/flats/count-by-house-greater-than").queryParam("houseName", "X")
                         .queryParam("houseYear", "0").queryParam("houseNumberOfFlatsOnFloor", "1")
                         .queryParam("houseNumberOfLifts", "1"))
-                .andExpect(status().isUnprocessableContent());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(xpath("/error/message").string("Field 'house.year' must be greater than 0"));
 
         mvc.perform(delete("/flats/by-transport/FEW"))
                 .andExpect(status().isOk())

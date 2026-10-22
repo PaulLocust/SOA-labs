@@ -7,13 +7,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
-/**
- * Дата в XML передаётся в формате date-time (ISO 8601, UTC), например {@code 2026-09-25T12:00:00Z}.
- */
+/** date-time в XML: ISO 8601 в UTC, например {@code 2026-09-25T12:00:00Z}. */
 public class DateAdapter extends XmlAdapter<String, Date> {
 
-    public static String format(Date date) {
-        return DateTimeFormatter.ISO_INSTANT.format(date.toInstant().truncatedTo(ChronoUnit.MILLIS));
+    public static String format(Instant instant) {
+        return DateTimeFormatter.ISO_INSTANT.format(instant.truncatedTo(ChronoUnit.MILLIS));
     }
 
     @Override
@@ -23,6 +21,6 @@ public class DateAdapter extends XmlAdapter<String, Date> {
 
     @Override
     public String marshal(Date value) {
-        return value == null ? null : format(value);
+        return value == null ? null : format(value.toInstant());
     }
 }

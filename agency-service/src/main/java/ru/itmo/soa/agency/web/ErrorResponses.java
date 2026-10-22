@@ -9,10 +9,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 
-/**
- * Построение XML-ответа со схемой {@code Error}. Тип ответа задаётся явно, чтобы тело ошибки
- * было записано в XML даже тогда, когда клиент запросил другой формат (ответ 406).
- */
+/** Тип ответа задаётся явно, чтобы ошибка была в XML даже при Accept без XML (406). */
 final class ErrorResponses {
 
     private ErrorResponses() {

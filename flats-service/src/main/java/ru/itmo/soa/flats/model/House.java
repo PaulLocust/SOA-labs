@@ -1,16 +1,41 @@
 package ru.itmo.soa.flats.model;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.XmlType;
+
+import java.util.Comparator;
 
 @XmlRootElement(name = "house")
 @XmlType(propOrder = {"name", "year", "numberOfFloors", "numberOfFlatsOnFloor", "numberOfLifts"})
 public class House {
-    private String name; //Поле не может быть null
-    private Long year; //Значение поля должно быть больше 0
-    private Long numberOfFloors; //Поле может быть null, Значение поля должно быть больше 0
-    private Long numberOfFlatsOnFloor; //Значение поля должно быть больше 0
-    private int numberOfLifts; //Значение поля должно быть больше 0
+
+    /** Порядок из описания операции count-by-house-greater-than (null меньше любого числа). */
+    public static final Comparator<House> ORDER = Comparator
+            .comparing(House::getYear, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(House::getNumberOfFlatsOnFloor, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparingInt(House::getNumberOfLifts)
+            .thenComparing(House::getNumberOfFloors, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(House::getName, Comparator.nullsFirst(Comparator.naturalOrder()));
+
+    @NotBlank(message = "must not be empty")
+    private String name;
+
+    @NotNull(message = "must be specified")
+    @Positive(message = "must be greater than 0")
+    private Long year;
+
+    @Positive(message = "must be greater than 0")
+    private Long numberOfFloors;
+
+    @NotNull(message = "must be specified")
+    @Positive(message = "must be greater than 0")
+    private Long numberOfFlatsOnFloor;
+
+    @Positive(message = "must be greater than 0")
+    private int numberOfLifts;
 
     public House() {
     }

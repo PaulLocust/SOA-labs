@@ -7,23 +7,19 @@ import ru.itmo.soa.flats.model.House;
 import ru.itmo.soa.flats.model.Transport;
 import ru.itmo.soa.flats.model.View;
 
-import java.util.Date;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-/**
- * Фильтры операции GET /flats. Каждое поле необязательное ({@code null} — фильтр не задан).
- * Квартира должна удовлетворять всем заданным фильтрам одновременно.
- */
+/** Фильтры GET /flats: незаданные ({@code null}) не применяются, заданные объединяются по «И». */
 public record FlatFilter(Long id, String name, Double coordinatesX, Float coordinatesY,
-                         Date creationDateFrom, Date creationDateTo,
+                         Instant creationDateFrom, Instant creationDateTo,
                          Long areaMin, Long areaMax, Long priceMin, Long priceMax, Boolean balcony,
                          Long numberOfRoomsMin, Long numberOfRoomsMax,
                          Furnish furnish, View view, Transport transport,
                          String houseName, Long houseYearMin, Long houseYearMax, Long houseNumberOfFloors,
                          Long houseNumberOfFlatsOnFloor, Integer houseNumberOfLifts) implements Predicate<Flat> {
 
-    /** Проверка корректности диапазонов (min не больше max), иначе 422. */
     public void validateRanges() {
         checkRange("areaMin", areaMin, "areaMax", areaMax);
         checkRange("priceMin", priceMin, "priceMax", priceMax);
@@ -52,10 +48,10 @@ public record FlatFilter(Long id, String name, Double coordinatesX, Float coordi
         if (coordinatesY != null && Float.compare(coordinatesY, flat.getCoordinates().getY()) != 0) {
             return false;
         }
-        if (creationDateFrom != null && flat.getCreationDate().before(creationDateFrom)) {
+        if (creationDateFrom != null && flat.getCreationDate().toInstant().isBefore(creationDateFrom)) {
             return false;
         }
-        if (creationDateTo != null && flat.getCreationDate().after(creationDateTo)) {
+        if (creationDateTo != null && flat.getCreationDate().toInstant().isAfter(creationDateTo)) {
             return false;
         }
         if (!inRange(flat.getArea(), areaMin, areaMax)

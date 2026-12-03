@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Проверка всех эндпоинтов обоих сервисов и клиента через curl.
 # Запускается на своём компьютере после проброса портов:
-#   ssh -p 2222 -N -L 24811:localhost:24811 -L 24812:localhost:24812 -L 24813:localhost:24813 s409517@helios.cs.ifmo.ru
+#   ssh -p 2222 -N -L 34811:127.0.0.1:24811 -L 34812:127.0.0.1:24812 s409517@helios.cs.ifmo.ru
 #   bash scripts/smoke-test.sh
 # Адреса можно переопределить: FLATS_URL, AGENCY_URL, CLIENT_URL.
 set -u
 # bash 5.2+: иначе '&' в ${var/шаблон/замена} подставляет найденный текст, а он есть в query-строках
 shopt -u patsub_replacement 2>/dev/null
 
-FLATS=${FLATS_URL:-https://localhost:24811/api}
-AGENCY=${AGENCY_URL:-https://localhost:24812/agency}
-CLIENT=${CLIENT_URL:-https://localhost:24813}
+FLATS=${FLATS_URL:-https://127.0.0.1:34811/api}
+AGENCY=${AGENCY_URL:-https://127.0.0.1:34812/agency}
+CLIENT=${CLIENT_URL:-https://se.ifmo.ru/~s409517/soa-lab}
 FLATS=${FLATS%/} AGENCY=${AGENCY%/} CLIENT=${CLIENT%/}
 
 TMP=$(mktemp -d)
@@ -184,7 +184,7 @@ fi
 # ---------------------------------------------------------------------------
 section "Клиент: $CLIENT"
 if ! reachable "$CLIENT/"; then
-    printf '  %sклиент недоступен - проверьте проброс порта%s\n' "$RED" "$RESET"
+    printf '  %sпубличная страница клиента недоступна%s\n' "$RED" "$RESET"
     FAILED=$((FAILED + 1))
 else
     check "GET / (страница клиента)" 200 GET "$CLIENT/"
@@ -195,7 +195,7 @@ fi
 
 # ---------------------------------------------------------------------------
 section "HTTP без шифрования отклоняется"
-for url in "${FLATS/https:/http:}/flats" "${AGENCY/https:/http:}/find-with-balcony/true/true" "${CLIENT/https:/http:}/"; do
+for url in "${FLATS/https:/http:}/flats" "${AGENCY/https:/http:}/find-with-balcony/true/true"; do
     code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$url")
     expect "$url -> $code" test "${code:0:1}" != 2 -a "${code:0:1}" != 3
 done

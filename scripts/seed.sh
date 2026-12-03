@@ -2,17 +2,17 @@
 # Наполнение коллекции 10 тестовыми квартирами через POST /flats.
 # Запускается на своём компьютере при открытом туннеле (как smoke-test.sh):
 #   bash scripts/seed.sh
-# Адрес первого сервиса можно переопределить: FLATS_URL=https://localhost:24811/api
+# Адрес первого сервиса можно переопределить: FLATS_URL=https://127.0.0.1:34811/api
 # Каждый запуск добавляет квартиры заново (id новые), существующие не трогаются.
 set -u
 
-FLATS=${FLATS_URL:-https://localhost:24811/api}
+FLATS=${FLATS_URL:-https://127.0.0.1:34811/api}
 FLATS=${FLATS%/}
 BODY=$(mktemp)
 trap 'rm -f "$BODY"' EXIT
 
 if [ "$(curl -sk -m 10 -o /dev/null -w '%{http_code}' "$FLATS/flats")" = "000" ]; then
-    echo "Сервис $FLATS недоступен - проверьте проброс порта 24811" >&2
+    echo "Сервис $FLATS недоступен - проверьте SSH-туннель на порт 34811" >&2
     exit 1
 fi
 

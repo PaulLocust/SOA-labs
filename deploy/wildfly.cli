@@ -1,0 +1,20 @@
+embed-server --server-config=standalone.xml --std-out=echo
+batch
+/subsystem=elytron/key-store=labKS:add(path="${env.TLS_DIR}/server.p12",type=PKCS12,credential-reference={clear-text="${env.KEYSTORE_PASSWORD}"})
+/subsystem=elytron/key-manager=labKM:add(key-store=labKS,credential-reference={clear-text="${env.KEYSTORE_PASSWORD}"})
+/subsystem=elytron/server-ssl-context=labSSC:add(key-manager=labKM,protocols=["TLSv1.3","TLSv1.2"])
+/subsystem=undertow/server=default-server/https-listener=https:write-attribute(name=ssl-context,value=labSSC)
+/subsystem=remoting/http-connector=http-remoting-connector:write-attribute(name=connector-ref,value=https)
+/subsystem=undertow/server=default-server/http-listener=default:remove
+/subsystem=ejb3/strict-max-bean-instance-pool=lab-pool:add(max-pool-size=${env.EJB_POOL_MAX:16},timeout=1,timeout-unit=SECONDS)
+/subsystem=ejb3:write-attribute(name=default-slsb-instance-pool,value=lab-pool)
+/subsystem=ejb3:write-attribute(name=enable-statistics,value=true)
+/subsystem=io/worker=default:write-attribute(name=io-threads,value=2)
+/subsystem=io/worker=default:write-attribute(name=task-max-threads,value=32)
+/socket-binding-group=standard-sockets/socket-binding=txn-recovery-environment:write-attribute(name=port,value=${jboss.txn.recovery.port:4712})
+/socket-binding-group=standard-sockets/socket-binding=txn-status-manager:write-attribute(name=port,value=${jboss.txn.status.port:4713})
+/subsystem=transactions:write-attribute(name=node-identifier,value=${env.SERVICE_HOST:flats})
+/system-property=flats.service.truststore:add(value="${env.TLS_DIR}/trust.p12")
+/system-property=flats.service.truststore.password:add(value="${env.KEYSTORE_PASSWORD}")
+run-batch
+stop-embedded-server

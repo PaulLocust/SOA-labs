@@ -5,4 +5,7 @@ target/
 *.log
 .idea/
 *.iml
+/.env
 /deploy/.env
+
+/jmeter/results/
